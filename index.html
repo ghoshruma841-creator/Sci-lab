@@ -1,0 +1,838 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>DEVADITYA Science Lab — Interactive Experiments</title>
+  <style>
+    :root {
+      --bg-0: #060b14;
+      --bg-1: #0c1729;
+      --panel: rgba(13, 24, 43, 0.82);
+      --border: rgba(148, 163, 184, 0.2);
+      --accent: #38bdf8;
+      --accent-2: #f59e0b;
+      --ok: #34d399;
+      --warn: #fb7185;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    body {
+      margin: 0;
+      min-height: 100dvh;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(circle at 12% 15%, rgba(56, 189, 248, 0.16), transparent 42%),
+        radial-gradient(circle at 88% 20%, rgba(245, 158, 11, 0.12), transparent 45%),
+        linear-gradient(160deg, var(--bg-0), var(--bg-1) 60%, #050911);
+      overflow-x: hidden;
+    }
+
+    /* Subtle lab grid */
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(148, 163, 184, 0.05) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(148, 163, 184, 0.05) 1px, transparent 1px);
+      background-size: 36px 36px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .app {
+      position: relative;
+      z-index: 1;
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 14px clamp(12px, 3vw, 28px) 28px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    /* Top Bar */
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 16px;
+      border-radius: 14px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(12px);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .logo {
+      width: 38px;
+      height: 38px;
+      border-radius: 11px;
+      display: grid;
+      place-items: center;
+      font-size: 1.25rem;
+      font-weight: 900;
+      color: #04101f;
+      background: linear-gradient(135deg, var(--accent), #2563eb);
+      box-shadow: 0 0 22px rgba(56, 189, 248, 0.45);
+    }
+    .brand h1 {
+      margin: 0;
+      font-size: clamp(1rem, 2.2vw, 1.28rem);
+      letter-spacing: 0.4px;
+    }
+    .brand small {
+      display: block;
+      color: var(--muted);
+      font-size: 0.74rem;
+    }
+
+    .lab-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .tab-btn {
+      border: 1px solid var(--border);
+      background: rgba(6, 11, 20, 0.65);
+      color: var(--muted);
+      padding: 8px 12px;
+      border-radius: 10px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.16s ease;
+    }
+    .tab-btn:hover { color: var(--text); border-color: rgba(56, 189, 248, 0.5); }
+    .tab-btn.active {
+      color: #04101f;
+      background: var(--accent);
+      border-color: var(--accent);
+      box-shadow: 0 0 18px rgba(56, 189, 248, 0.35);
+    }
+
+    /* Main Workspace */
+    .workspace {
+      display: grid;
+      grid-template-columns: 1.45fr 0.85fr;
+      gap: 16px;
+      align-items: start;
+    }
+
+    .stage-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 12px;
+      backdrop-filter: blur(12px);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .canvas-wrap {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 10;
+      min-height: 290px;
+      border-radius: 12px;
+      overflow: hidden;
+      background: #040913;
+      border: 1px solid rgba(56, 189, 248, 0.25);
+      touch-action: none;
+    }
+
+    canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .hud-row {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+    }
+    .stat {
+      background: rgba(6, 11, 20, 0.72);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 10px;
+    }
+    .stat span {
+      display: block;
+      font-size: 0.68rem;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+    }
+    .stat strong {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.98rem;
+      color: var(--accent);
+    }
+
+    /* Controls Panel */
+    .controls-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px;
+      backdrop-filter: blur(12px);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .exp-title {
+      margin: 0;
+      font-size: 1.15rem;
+      color: var(--accent);
+    }
+    .exp-desc {
+      margin: 4px 0 0;
+      font-size: 0.85rem;
+      color: var(--muted);
+      line-height: 1.5;
+    }
+
+    .slider-group {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .slider-row {
+      background: rgba(6, 11, 20, 0.55);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 9px 11px;
+    }
+    .slider-head {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.82rem;
+      font-weight: 600;
+      margin-bottom: 6px;
+    }
+    .slider-head output {
+      font-family: ui-monospace, monospace;
+      color: var(--accent-2);
+    }
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    .btn-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+    .btn {
+      padding: 9px 10px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: rgba(6, 11, 20, 0.75);
+      color: var(--text);
+      font-weight: 700;
+      font-size: 0.82rem;
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+    .btn:hover { border-color: var(--accent); }
+    .btn.primary {
+      background: var(--accent);
+      color: #04101f;
+      border-color: var(--accent);
+    }
+
+    .mission-box {
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: rgba(52, 211, 153, 0.08);
+      border: 1px solid rgba(52, 211, 153, 0.35);
+      font-size: 0.82rem;
+      line-height: 1.45;
+    }
+    .mission-box strong { color: var(--ok); }
+
+    .formula-box {
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: rgba(6, 11, 20, 0.8);
+      border-left: 3px solid var(--accent-2);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.82rem;
+      color: #fde68a;
+    }
+
+    .footer {
+      text-align: center;
+      font-size: 0.8rem;
+      color: var(--muted);
+      padding: 4px 0;
+    }
+    .footer strong { color: var(--accent); }
+
+    @media (max-width: 960px) {
+      .workspace { grid-template-columns: 1fr; }
+      .hud-row { grid-template-columns: repeat(2, 1fr); }
+    }
+    @media (max-width: 520px) {
+      .canvas-wrap { aspect-ratio: 4 / 3; }
+      .btn-row { grid-template-columns: 1fr 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <div class="logo">⚛</div>
+        <div>
+          <h1>DEVADITYA Science Lab</h1>
+          <small>Interactive Physics &amp; Optics Simulator • Mobile &amp; Desktop</small>
+        </div>
+      </div>
+
+      <nav class="lab-tabs" id="tabs">
+        <button class="tab-btn active" data-exp="projectile">1. Projectile Motion</button>
+        <button class="tab-btn" data-exp="pendulum">2. Pendulum &amp; Gravity</button>
+        <button class="tab-btn" data-exp="prism">3. Prism &amp; Refraction</button>
+        <button class="tab-btn" data-exp="circuit">4. Ohm's Circuit</button>
+      </nav>
+    </header>
+
+    <main class="workspace">
+      <section class="stage-card">
+        <div class="canvas-wrap">
+          <canvas id="simCanvas"></canvas>
+        </div>
+        <div class="hud-row" id="hudRow"></div>
+      </section>
+
+      <aside class="controls-card">
+        <div>
+          <h2 class="exp-title" id="expTitle">Projectile Motion</h2>
+          <p class="exp-desc" id="expDesc"></p>
+        </div>
+
+        <div class="slider-group" id="controlsArea"></div>
+
+        <div class="btn-row">
+          <button class="btn primary" id="playBtn">▶ Launch / Run</button>
+          <button class="btn" id="pauseBtn">⏸ Pause</button>
+          <button class="btn" id="resetBtn">↺ Reset</button>
+        </div>
+
+        <div class="mission-box" id="missionBox"></div>
+        <div class="formula-box" id="formulaBox"></div>
+      </aside>
+    </main>
+
+    <footer class="footer">
+      Developed by <strong>Digbijoy and Sayan (DEVADITYA)</strong> • HiDPI Canvas Science Engine
+    </footer>
+  </div>
+
+  <script>
+    const canvas = document.getElementById("simCanvas");
+    const ctx = canvas.getContext("2d");
+    const tabsEl = document.getElementById("tabs");
+    const controlsArea = document.getElementById("controlsArea");
+    const hudRow = document.getElementById("hudRow");
+    const expTitle = document.getElementById("expTitle");
+    const expDesc = document.getElementById("expDesc");
+    const missionBox = document.getElementById("missionBox");
+    const formulaBox = document.getElementById("formulaBox");
+
+    let currentExp = "projectile";
+    let running = true;
+    let time = 0;
+    let score = 0;
+    let viewW = 800, viewH = 500;
+
+    // Experiment states
+    const state = {
+      projectile: {
+        angle: 45,
+        speed: 68,
+        gravity: 9.8,
+        targetX: 0.78,
+        active: false,
+        t: 0,
+        x: 0,
+        y: 0,
+        trail: [],
+        particles: [],
+        hitMsg: "Aim & launch to hit the target!"
+      },
+      pendulum: {
+        length: 220,
+        gravity: 9.8,
+        damping: 0.002,
+        angle: 0.75,
+        vel: 0,
+        trail: [],
+        dragging: false
+      },
+      prism: {
+        incAngle: 38,
+        ior: 1.52,
+        dispersion: 0.08
+      },
+      circuit: {
+        voltage: 12,
+        resistance: 6,
+        electrons: Array.from({ length: 28 }, (_, i) => ({ pos: i / 28 }))
+      }
+    };
+
+    const META = {
+      projectile: {
+        title: "Projectile Motion & Ballistics",
+        desc: "Launch a projectile under gravity, watch its parabolic trajectory, and hit the glowing target ring.",
+        mission: "<strong>Lab Challenge:</strong> Hit the target ring to score +100 pts. Drag/adjust Angle & Speed!",
+        formula: "R = (v² · sin(2θ)) / g   |   H = (v² · sin²θ) / (2g)",
+        sliders: [
+          { key: "angle", label: "Launch Angle", min: 15, max: 80, step: 1, unit: "°" },
+          { key: "speed", label: "Initial Velocity", min: 25, max: 100, step: 1, unit: " m/s" },
+          { key: "gravity", label: "Gravity (g)", min: 1.6, max: 24.8, step: 0.2, unit: " m/s²" }
+        ]
+      },
+      pendulum: {
+        title: "Simple Pendulum & SHM",
+        desc: "Explore harmonic oscillation, kinetic vs. potential energy, and drag the bob directly with mouse or touch.",
+        mission: "<strong>Lab Challenge:</strong> Drag the pendulum bob to any angle and release to observe energy glow.",
+        formula: "T = 2π · √(L / g)   |   E = K + U",
+        sliders: [
+          { key: "length", label: "String Length", min: 90, max: 300, step: 5, unit: " px" },
+          { key: "gravity", label: "Gravity (g)", min: 1.6, max: 24.8, step: 0.2, unit: " m/s²" },
+          { key: "damping", label: "Air Drag", min: 0, max: 0.02, step: 0.001, unit: "" }
+        ]
+      },
+      prism: {
+        title: "Optical Prism & Dispersion",
+        desc: "Shine a white laser beam into a glass prism to visualize Snell's Law refraction and spectral separation.",
+        mission: "<strong>Lab Challenge:</strong> Adjust Refractive Index (IOR) to 1.50–1.75 and observe rainbow spread.",
+        formula: "n₁ · sin(θ₁) = n₂ · sin(θ₂)   |   λ → Red to Violet",
+        sliders: [
+          { key: "incAngle", label: "Beam Angle", min: 15, max: 65, step: 1, unit: "°" },
+          { key: "ior", label: "Glass IOR (n)", min: 1.2, max: 2.2, step: 0.02, unit: "" },
+          { key: "dispersion", label: "Dispersion", min: 0.01, max: 0.2, step: 0.01, unit: "" }
+        ]
+      },
+      circuit: {
+        title: "Ohm's Law & Electron Flow",
+        desc: "Adjust battery voltage and resistor ohms to see real-time current, power heat glow, and drift velocity.",
+        mission: "<strong>Lab Challenge:</strong> Keep Current (I) between 2.0A and 4.0A without overheating.",
+        formula: "I = V / R   |   P = V · I = I² · R",
+        sliders: [
+          { key: "voltage", label: "Battery Voltage (V)", min: 2, max: 36, step: 1, unit: " V" },
+          { key: "resistance", label: "Resistor (R)", min: 2, max: 24, step: 1, unit: " Ω" }
+        ]
+      }
+    };
+
+    function resizeCanvas() {
+      const rect = canvas.parentElement.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      viewW = rect.width;
+      viewH = rect.height;
+      canvas.width = Math.round(viewW * dpr);
+      canvas.height = Math.round(viewH * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    window.addEventListener("resize", resizeCanvas);
+
+    function buildUI() {
+      const m = META[currentExp];
+      expTitle.textContent = m.title;
+      expDesc.textContent = m.desc;
+      missionBox.innerHTML = m.mission;
+      formulaBox.textContent = m.formula;
+
+      controlsArea.innerHTML = "";
+      const s = state[currentExp];
+      for (const cfg of m.sliders) {
+        const wrap = document.createElement("div");
+        wrap.className = "slider-row";
+        wrap.innerHTML = `
+          <div class="slider-head">
+            <label for="sl_${cfg.key}">${cfg.label}</label>
+            <output id="out_${cfg.key}">${s[cfg.key]}${cfg.unit}</output>
+          </div>
+          <input id="sl_${cfg.key}" type="range" min="${cfg.min}" max="${cfg.max}" step="${cfg.step}" value="${s[cfg.key]}" />
+        `;
+        const input = wrap.querySelector("input");
+        const out = wrap.querySelector("output");
+        input.oninput = () => {
+          s[cfg.key] = parseFloat(input.value);
+          out.textContent = s[cfg.key] + cfg.unit;
+          if (currentExp === "projectile" && !s.active) s.trail = [];
+        };
+        controlsArea.appendChild(wrap);
+      }
+    }
+
+    function setHud(items) {
+      hudRow.innerHTML = items.map(([k, v]) => `<div class="stat"><span>${k}</span><strong>${v}</strong></div>`).join("");
+    }
+
+    function spawnBurst(x, y, color) {
+      const pList = state.projectile.particles;
+      for (let i = 0; i < 24; i++) {
+        const a = (Math.PI * 2 * i) / 24 + Math.random() * 0.2;
+        const sp = 1.5 + Math.random() * 4.5;
+        pList.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 1, color });
+      }
+    }
+
+    function launchProjectile() {
+      const p = state.projectile;
+      p.active = true;
+      p.t = 0;
+      p.trail = [];
+      p.hitMsg = "In flight...";
+      running = true;
+    }
+
+    function resetExp() {
+      time = 0;
+      if (currentExp === "projectile") {
+        const p = state.projectile;
+        p.active = false; p.t = 0; p.trail = []; p.hitMsg = "Aim & launch to hit the target!";
+      } else if (currentExp === "pendulum") {
+        const pd = state.pendulum;
+        pd.angle = 0.75; pd.vel = 0; pd.trail = [];
+      }
+    }
+
+    // Pointer interaction for Pendulum
+    canvas.addEventListener("pointerdown", e => {
+      if (currentExp !== "pendulum") return;
+      const rect = canvas.getBoundingClientRect();
+      const mx = e.clientX - rect.left, my = e.clientY - rect.top;
+      const pd = state.pendulum;
+      const pivX = viewW * 0.5, pivY = 64;
+      const bx = pivX + Math.sin(pd.angle) * pd.length;
+      const by = pivY + Math.cos(pd.angle) * pd.length;
+      if (Math.hypot(mx - bx, my - by) < 42) pd.dragging = true;
+    });
+    window.addEventListener("pointermove", e => {
+      if (!state.pendulum.dragging) return;
+      const rect = canvas.getBoundingClientRect();
+      const mx = e.clientX - rect.left, my = e.clientY - rect.top;
+      const pivX = viewW * 0.5, pivY = 64;
+      state.pendulum.angle = Math.max(-1.35, Math.min(1.35, Math.atan2(mx - pivX, my - pivY)));
+      state.pendulum.vel = 0;
+    });
+    window.addEventListener("pointerup", () => { state.pendulum.dragging = false; });
+
+    function drawProjectile(dt) {
+      const p = state.projectile;
+      const groundY = viewH - 54;
+      const originX = 68;
+      const targetX = viewW * p.targetX;
+      const rad = (p.angle * Math.PI) / 180;
+
+      // Ground & grid
+      ctx.fillStyle = "#071224";
+      ctx.fillRect(0, groundY, viewW, viewH - groundY);
+      ctx.strokeStyle = "rgba(56,189,248,0.35)";
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(0, groundY); ctx.lineTo(viewW, groundY); ctx.stroke();
+
+      // Aim preview arc
+      ctx.save();
+      ctx.setLineDash([6, 6]);
+      ctx.strokeStyle = "rgba(245,158,11,0.45)";
+      ctx.beginPath();
+      for (let i = 0; i <= 40; i++) {
+        const tt = i * 0.09;
+        const vx = p.speed * Math.cos(rad) * 4.2;
+        const vy = p.speed * Math.sin(rad) * 4.2;
+        const gx = originX + vx * tt;
+        const gy = groundY - (vy * tt - 0.5 * p.gravity * 18 * tt * tt);
+        if (i === 0) ctx.moveTo(gx, gy); else ctx.lineTo(gx, gy);
+      }
+      ctx.stroke();
+      ctx.restore();
+
+      // Target ring
+      ctx.save();
+      ctx.fillStyle = "rgba(52,211,153,0.18)";
+      ctx.strokeStyle = "#34d399";
+      ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.ellipse(targetX, groundY, 34, 8, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.restore();
+
+      // Cannon
+      ctx.save();
+      ctx.translate(originX, groundY);
+      ctx.rotate(-rad);
+      ctx.fillStyle = "#38bdf8";
+      ctx.fillRect(0, -8, 38, 16);
+      ctx.restore();
+
+      let ballX = originX, ballY = groundY;
+      if (p.active && running) {
+        p.t += dt * 1.4;
+        const vx = p.speed * Math.cos(rad) * 4.2;
+        const vy = p.speed * Math.sin(rad) * 4.2;
+        ballX = originX + vx * p.t;
+        ballY = groundY - (vy * p.t - 0.5 * p.gravity * 18 * p.t * p.t);
+        p.trail.push({ x: ballX, y: ballY });
+        if (ballY >= groundY || ballX > viewW + 20) {
+          ballY = groundY;
+          p.active = false;
+          if (Math.abs(ballX - targetX) < 38) {
+            score += 100;
+            p.hitMsg = "DIRECT HIT! +100 pts";
+            spawnBurst(targetX, groundY, "#34d399");
+          } else {
+            p.hitMsg = `Missed by ${Math.round(Math.abs(ballX - targetX) / 8)} m`;
+            spawnBurst(ballX, groundY, "#fb7185");
+          }
+        }
+      }
+
+      // Trail
+      if (p.trail.length > 1) {
+        ctx.strokeStyle = "#38bdf8";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        p.trail.forEach((pt, idx) => idx === 0 ? ctx.moveTo(pt.x, pt.y) : ctx.lineTo(pt.x, pt.y));
+        ctx.stroke();
+      }
+
+      // Particles
+      for (let i = p.particles.length - 1; i >= 0; i--) {
+        const pt = p.particles[i];
+        pt.x += pt.vx; pt.y += pt.vy; pt.life -= 0.03;
+        ctx.globalAlpha = Math.max(0, pt.life);
+        ctx.fillStyle = pt.color;
+        ctx.beginPath(); ctx.arc(pt.x, pt.y, 4, 0, Math.PI * 2); ctx.fill();
+        if (pt.life <= 0) p.particles.splice(i, 1);
+      }
+      ctx.globalAlpha = 1;
+
+      // Ball
+      ctx.fillStyle = "#f59e0b";
+      ctx.shadowColor = "#f59e0b";
+      ctx.shadowBlur = 16;
+      ctx.beginPath(); ctx.arc(ballX, ballY, 10, 0, Math.PI * 2); ctx.fill();
+      ctx.shadowBlur = 0;
+
+      const rangeM = ((p.speed * p.speed * Math.sin(2 * rad)) / p.gravity).toFixed(1);
+      const maxHM = ((p.speed * p.speed * Math.sin(rad) ** 2) / (2 * p.gravity)).toFixed(1);
+      setHud([
+        ["Score", score],
+        ["Est. Range", rangeM + " m"],
+        ["Max Height", maxHM + " m"],
+        ["Status", p.hitMsg]
+      ]);
+    }
+
+    function drawPendulum(dt) {
+      const pd = state.pendulum;
+      const pivX = viewW * 0.5, pivY = 58;
+
+      if (!pd.dragging && running) {
+        const acc = -(pd.gravity * 16 / pd.length) * Math.sin(pd.angle) - pd.damping * pd.vel;
+        pd.vel += acc * dt * 60;
+        pd.angle += pd.vel * dt * 60;
+      }
+
+      const bx = pivX + Math.sin(pd.angle) * pd.length;
+      const by = pivY + Math.cos(pd.angle) * pd.length;
+      pd.trail.push({ x: bx, y: by });
+      if (pd.trail.length > 45) pd.trail.shift();
+
+      // Arc trail
+      ctx.strokeStyle = "rgba(56,189,248,0.28)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      pd.trail.forEach((pt, i) => i === 0 ? ctx.moveTo(pt.x, pt.y) : ctx.lineTo(pt.x, pt.y));
+      ctx.stroke();
+
+      // Rod
+      ctx.strokeStyle = "#cbd5e1";
+      ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(pivX, pivY); ctx.lineTo(bx, by); ctx.stroke();
+
+      // Pivot
+      ctx.fillStyle = "#94a3b8";
+      ctx.beginPath(); ctx.arc(pivX, pivY, 7, 0, Math.PI * 2); ctx.fill();
+
+      // Bob
+      const energyRatio = Math.min(1, Math.abs(pd.vel) * 18);
+      ctx.fillStyle = energyRatio > 0.5 ? "#38bdf8" : "#f59e0b";
+      ctx.shadowColor = ctx.fillStyle;
+      ctx.shadowBlur = 22;
+      ctx.beginPath(); ctx.arc(bx, by, 22, 0, Math.PI * 2); ctx.fill();
+      ctx.shadowBlur = 0;
+
+      const period = (2 * Math.PI * Math.sqrt((pd.length / 100) / pd.gravity)).toFixed(2);
+      setHud([
+        ["Period (T)", period + " s"],
+        ["Angle", (pd.angle * 180 / Math.PI).toFixed(1) + "°"],
+        ["Speed", Math.abs(pd.vel * 40).toFixed(1) + " rad/s"],
+        ["Control", "Drag Bob"]
+      ]);
+    }
+
+    function drawPrism() {
+      const pr = state.prism;
+      const cx = viewW * 0.52, cy = viewH * 0.54;
+      const size = Math.min(viewW, viewH) * 0.28;
+
+      const p1 = { x: cx, y: cy - size };
+      const p2 = { x: cx - size * 0.95, y: cy + size * 0.65 };
+      const p3 = { x: cx + size * 0.95, y: cy + size * 0.65 };
+
+      // Incoming white ray
+      const startX = 24, startY = cy - (pr.incAngle - 35) * 2.2;
+      const hitX = (p1.x + p2.x) * 0.5, hitY = (p1.y + p2.y) * 0.5;
+
+      ctx.save();
+      ctx.strokeStyle = "#ffffff";
+      ctx.shadowColor = "#38bdf8";
+      ctx.shadowBlur = 14;
+      ctx.lineWidth = 5;
+      ctx.beginPath(); ctx.moveTo(startX, startY); ctx.lineTo(hitX, hitY); ctx.stroke();
+      ctx.restore();
+
+      // Prism body
+      ctx.save();
+      ctx.fillStyle = "rgba(56, 189, 248, 0.14)";
+      ctx.strokeStyle = "#7dd3fc";
+      ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.lineTo(p3.x, p3.y); ctx.closePath();
+      ctx.fill(); ctx.stroke();
+      ctx.restore();
+
+      // Dispersed spectrum rays
+      const colors = ["#ef4444", "#f97316", "#eab308", "#22c55e", "#3b82f6", "#a855f7"];
+      const exitX = (p1.x + p3.x) * 0.5, exitY = (p1.y + p3.y) * 0.5;
+      colors.forEach((col, i) => {
+        const spread = (i - 2.5) * pr.dispersion * 0.75 + (pr.ior - 1.5) * 0.35;
+        const endX = viewW - 16;
+        const endY = exitY + Math.tan(spread) * (endX - exitX);
+        ctx.save();
+        ctx.strokeStyle = col;
+        ctx.shadowColor = col;
+        ctx.shadowBlur = 10;
+        ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(hitX, hitY); ctx.lineTo(exitX, exitY); ctx.lineTo(endX, endY); ctx.stroke();
+        ctx.restore();
+      });
+
+      const crit = (Math.asin(Math.min(1, 1 / pr.ior)) * 180 / Math.PI).toFixed(1);
+      setHud([
+        ["IOR (n)", pr.ior.toFixed(2)],
+        ["Inc. Angle", pr.incAngle + "°"],
+        ["Critical ∠", crit + "°"],
+        ["Spectrum", "6 Bands"]
+      ]);
+    }
+
+    function drawCircuit(dt) {
+      const c = state.circuit;
+      const current = c.voltage / c.resistance;
+      const power = c.voltage * current;
+      const pad = 64, top = 74, bot = viewH - 64;
+      const left = pad, right = viewW - pad;
+
+      // Wire loop
+      ctx.strokeStyle = "#64748b";
+      ctx.lineWidth = 8;
+      ctx.strokeRect(left, top, right - left, bot - top);
+
+      // Resistor heat glow on right side
+      const heat = Math.min(1, power / 180);
+      ctx.fillStyle = `rgba(251, 113, 133, ${0.2 + heat * 0.75})`;
+      ctx.strokeStyle = "#fb7185";
+      ctx.lineWidth = 2;
+      ctx.fillRect(right - 18, (top + bot) / 2 - 42, 36, 84);
+      ctx.strokeRect(right - 18, (top + bot) / 2 - 42, 36, 84);
+
+      // Battery on left side
+      ctx.fillStyle = "#38bdf8";
+      ctx.fillRect(left - 18, (top + bot) / 2 - 34, 36, 68);
+      ctx.fillStyle = "#04101f";
+      ctx.font = "bold 12px monospace";
+      ctx.fillText(c.voltage + "V", left - 13, (top + bot) / 2 + 4);
+
+      // Perimeter electrons
+      const perim = (right - left) * 2 + (bot - top) * 2;
+      for (const el of c.electrons) {
+        if (running) el.pos = (el.pos + dt * current * 0.14) % 1;
+        let d = el.pos * perim, x = left, y = top;
+        const w = right - left, h = bot - top;
+        if (d < w) { x = left + d; y = top; }
+        else if (d < w + h) { x = right; y = top + (d - w); }
+        else if (d < 2 * w + h) { x = right - (d - w - h); y = bot; }
+        else { x = left; y = bot - (d - 2 * w - h); }
+
+        ctx.fillStyle = "#fde047";
+        ctx.beginPath(); ctx.arc(x, y, 5, 0, Math.PI * 2); ctx.fill();
+      }
+
+      setHud([
+        ["Current (I)", current.toFixed(2) + " A"],
+        ["Power (P)", power.toFixed(1) + " W"],
+        ["Resistance", c.resistance + " Ω"],
+        ["Thermal", heat > 0.75 ? "HOT!" : "Nominal"]
+      ]);
+    }
+
+    let lastTs = performance.now();
+    function loop(ts) {
+      const dt = Math.min(0.05, (ts - lastTs) / 1000);
+      lastTs = ts;
+      time += dt;
+
+      ctx.clearRect(0, 0, viewW, viewH);
+      if (currentExp === "projectile") drawProjectile(dt);
+      else if (currentExp === "pendulum") drawPendulum(dt);
+      else if (currentExp === "prism") drawPrism();
+      else drawCircuit(dt);
+
+      requestAnimationFrame(loop);
+    }
+
+    tabsEl.querySelectorAll(".tab-btn").forEach(btn => {
+      btn.onclick = () => {
+        tabsEl.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        currentExp = btn.dataset.exp;
+        buildUI();
+      };
+    });
+
+    document.getElementById("playBtn").onclick = () => {
+      if (currentExp === "projectile") launchProjectile();
+      else running = true;
+    };
+    document.getElementById("pauseBtn").onclick = () => { running = false; };
+    document.getElementById("resetBtn").onclick = resetExp;
+
+    resizeCanvas();
+    buildUI();
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
